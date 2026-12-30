@@ -109,6 +109,28 @@
   border-color: rgba(241, 239, 233, 0.25);
 }
 
+:root[data-theme="observatory"] .scale-switch__btn {
+  color: rgba(241, 239, 233, 0.72);
+}
+
+:root[data-theme="observatory"] .scale-switch__btn[aria-pressed="true"] {
+  background: #f1efe9;
+  color: #07090e;
+}
+
+:root[data-theme="observatory"] .hint {
+  color: rgba(241, 239, 233, 0.56);
+}
+
+:root[data-theme="observatory"] .planetnav__link {
+  color: rgba(241, 239, 233, 0.62);
+}
+
+:root[data-theme="observatory"] .planetnav__link:hover,
+:root[data-theme="observatory"] .planetnav__link:focus-visible {
+  color: #f6f4ee;
+}
+
 /* Smooth theme transition */
 body {
   transition: background-color 0.45s ease, color 0.35s ease;
