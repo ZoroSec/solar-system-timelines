@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#fbfbf9" />
   <title>The solar system — Earth, a timeline</title>
   <meta name="description" content="One star, eight planets, one moon — and a timeline for every one of them. Start at the Sun, then follow Earth through 4.5 billion years." />
+  <script type="importmap">
+    { "imports": { "three": "./assets/three.module.min.js" } }
+  </script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/instrument-sans.woff2" />
   <link rel="preload" as="fetch" crossorigin href="./assets/solar_blood.wasm" />
   <link rel="preload" as="image" href="./assets/earth_atmos_512.jpg" />
@@ -229,9 +232,6 @@
     <p class="noscript">This page is drawn with WebGL. Enable JavaScript to meet the neighbourhood.</p>
   </noscript>
 
-  <script type="importmap">
-    { "imports": { "three": "./assets/three.module.min.js" } }
-  </script>
   <script type="module" src="./home.js"></script>
 </body>
 </html>

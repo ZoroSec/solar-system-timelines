@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#fbfbf9" />
   <title>Earth — a timeline</title>
   <meta name="description" content="An interactive journey through 13.8 billion years, from the Big Bang to the world outside your window." />
+  <script type="importmap">
+    { "imports": { "three": "./assets/three.module.min.js" } }
+  </script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/instrument-sans.woff2" />
   <link rel="preload" as="fetch" crossorigin href="./assets/solar_blood.wasm" />
   <link rel="modulepreload" href="./assets/three.module.min.js" />
@@ -148,9 +151,6 @@
     <p class="noscript">This timeline is drawn with WebGL. Enable JavaScript to travel through it.</p>
   </noscript>
 
-  <script type="importmap">
-    { "imports": { "three": "./assets/three.module.min.js" } }
-  </script>
   <script type="module" src="./main.js"></script>
 </body>
 </html>
