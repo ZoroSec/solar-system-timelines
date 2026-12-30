@@ -7,9 +7,14 @@
   <title>Earth — a timeline</title>
   <meta name="description" content="An interactive journey through 13.8 billion years, from the Big Bang to the world outside your window." />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./engines.css" />
+  <script>
+    try { if (localStorage.getItem("solar-timelines-theme") === "observatory") document.documentElement.dataset.theme = "observatory"; } catch (e) {}
+  </script>
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
+  <canvas class="starfield-canvas" id="starfield-canvas" aria-hidden="true"></canvas>
 
   <header class="masthead">
     <div class="masthead__left">
@@ -25,6 +30,10 @@
     <div class="masthead__right">
       <p class="masthead__note">Editorial spacing, not to scale</p>
       <a class="masthead__link" href="./data.html">Data &amp; methods</a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Toggle Observatory dark mode">
+        <span class="theme-toggle__dot" aria-hidden="true"></span>
+        <span class="theme-toggle__label">Observatory</span>
+      </button>
     </div>
   </header>
 
@@ -59,6 +68,25 @@
       </div>
     </div>
 
+    <div class="controls" role="group" aria-label="Timeline scale and playback">
+      <div class="scale-switch" role="group" aria-label="Time axis scale">
+        <button class="scale-switch__btn" type="button" data-scale-mode="0" aria-pressed="true">Editorial</button>
+        <button class="scale-switch__btn" type="button" data-scale-mode="1" aria-pressed="false">Log&#x2081;&#x2080; Time</button>
+        <button class="scale-switch__btn" type="button" data-scale-mode="2" aria-pressed="false">Linear Time</button>
+      </div>
+      <button class="tour-btn" id="tour-btn" type="button" aria-pressed="false" aria-label="Auto-play timeline tour">
+        <span id="tour-icon" aria-hidden="true">&#x25B6;</span>
+        <span id="tour-label">Tour</span>
+      </button>
+    </div>
+
+    <div class="telemetry" id="timeline-telemetry" aria-live="polite">
+      <span>Age: <strong id="tel-age">Today</strong></span>
+      <span>Stretch: <span class="telemetry__stretch" id="tel-stretch">—</span></span>
+      <span>Span elapsed: <strong id="tel-span">100%</strong></span>
+      <span>Orbit: <strong id="tel-orbit">—</strong></span>
+    </div>
+
     <p class="hint" id="hint">Move across the line to travel · spacing is editorial</p>
     <p class="sr-only" id="scale-disclosure">The timeline's spacing is editorial and not to scale. Numeric ages are in the data table.</p>
 
@@ -70,8 +98,50 @@
 
   <footer class="colophon">
     <span id="credit">Imagery: NASA Blue Marble</span>
-    <span class="colophon__right">Nine moments, every world</span>
+    <span class="colophon__engines">
+      <span class="colophon__right">Nine moments, every world</span>
+      <span class="engine-wrap">
+        <button class="engine-pill" id="engine-pill" type="button" aria-expanded="false" aria-controls="engine-panel">
+          <span class="engine-pill__dot" aria-hidden="true"></span>
+          <span class="engine-pill__label">Blood + Rust WASM</span>
+        </button>
+      </span>
+    </span>
   </footer>
+
+  <aside class="engine-panel" id="engine-panel" hidden aria-label="WebAssembly engine telemetry">
+    <div class="engine-panel__head">
+      <span class="engine-panel__title">Dual WASM Engine</span>
+      <span class="engine-panel__load" data-eng="load">—</span>
+    </div>
+    <div class="engine-panel__rows">
+      <div class="engine-panel__row">
+        <span class="engine-panel__key">Blood 0.0.27 (<span data-eng="blood-status">loading</span>)</span>
+        <span class="engine-panel__val engine-panel__val--blood" data-eng="blood-size">—</span>
+      </div>
+      <div class="engine-panel__row">
+        <span class="engine-panel__key">Rust 1.101 (<span data-eng="rust-status">loading</span>)</span>
+        <span class="engine-panel__val" data-eng="rust-size">—</span>
+      </div>
+      <div class="engine-panel__row">
+        <span class="engine-panel__key">Cross-lang parity</span>
+        <span class="engine-panel__val" data-eng="parity">Checking…</span>
+      </div>
+    </div>
+    <div class="engine-panel__bars" aria-hidden="true">
+      <div class="engine-bar"><span>Blood</span><div class="engine-bar__track"><div class="engine-bar__fill engine-bar__fill--blood"></div></div></div>
+      <div class="engine-bar"><span>Rust</span><div class="engine-bar__track"><div class="engine-bar__fill engine-bar__fill--rust"></div></div></div>
+    </div>
+    <div class="engine-panel__bench">
+      <button class="engine-panel__btn" type="button" data-eng="run-bench">Run benchmark</button>
+      <span class="engine-panel__bench-out" data-eng="bench">20k evals ready</span>
+    </div>
+    <div class="engine-panel__links">
+      <a href="https://github.com/ZoroSec/solar-system-timelines/tree/main/blood-engine">blood-engine/</a>
+      <a href="https://github.com/ZoroSec/solar-system-timelines/tree/main/rust-engine">rust-engine/</a>
+      <a href="./data.html">Data &amp; audit</a>
+    </div>
+  </aside>
 
   <noscript>
     <p class="noscript">This timeline is drawn with WebGL. Enable JavaScript to travel through it.</p>

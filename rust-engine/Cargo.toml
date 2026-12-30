@@ -1,0 +1,16 @@
+[package]
+name = "solar_rust"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-dependency Rust/WebAssembly timeline distortion, audit, and orbital particle engine for solar-system-timelines."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

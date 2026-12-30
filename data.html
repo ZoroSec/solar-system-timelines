@@ -7,6 +7,10 @@
   <title>The line is not a clock — data &amp; methods</title>
   <meta name="description" content="The dataset behind the solar-system timelines: ninety chapters, ten worlds, thirty-six sources, and a measured account of what editorial spacing does to deep time." />
   <link rel="stylesheet" href="./data.css" />
+  <link rel="stylesheet" href="./engines.css" />
+  <script>
+    try { if (localStorage.getItem("solar-timelines-theme") === "observatory") document.documentElement.dataset.theme = "observatory"; } catch (e) {}
+  </script>
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -18,6 +22,10 @@
       <a href="./">Solar system</a>
       <a href="./timeline.html">Timeline</a>
       <a href="./data.html" aria-current="page">Data &amp; methods</a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Toggle Observatory dark mode">
+        <span class="theme-toggle__dot" aria-hidden="true"></span>
+        <span class="theme-toggle__label">Observatory</span>
+      </button>
     </nav>
   </header>
 
@@ -32,6 +40,28 @@
         <li><span data-stat="sources">36</span> sources</li>
         <li>Snapshot <time datetime="2026-10-27">2026-10-27</time></li>
       </ul>
+      <div class="wasm-audit" id="wasm-audit" aria-label="Live Blood and Rust WebAssembly audit verification">
+        <div class="wasm-audit__item">
+          <span class="wasm-audit__label">Blood WASM (0.0.27)</span>
+          <span class="wasm-audit__value wasm-audit__value--accent" data-wasm="blood-size">31.2 KB</span>
+          <span class="wasm-audit__sub" data-wasm="blood-gzip">Loading module…</span>
+        </div>
+        <div class="wasm-audit__item">
+          <span class="wasm-audit__label">Rust WASM (1.101)</span>
+          <span class="wasm-audit__value" data-wasm="rust-size">40.9 KB</span>
+          <span class="wasm-audit__sub" data-wasm="rust-gzip">Loading module…</span>
+        </div>
+        <div class="wasm-audit__item">
+          <span class="wasm-audit__label">Earth stretch (live)</span>
+          <span class="wasm-audit__value wasm-audit__value--accent" data-wasm="earth-stretch">43.9×</span>
+          <span class="wasm-audit__sub" data-wasm="saturn-gap">Saturn gap: 93.5%</span>
+        </div>
+        <div class="wasm-audit__item">
+          <span class="wasm-audit__label">Cross-lang parity</span>
+          <span class="wasm-audit__value" data-wasm="parity">Checking…</span>
+          <span class="wasm-audit__sub" data-wasm="medians">400 Ma vs 55 yr</span>
+        </div>
+      </div>
       <div class="hero__rule" aria-hidden="true"></div>
     </header>
 

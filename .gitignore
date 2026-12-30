@@ -6,3 +6,5 @@
 Thumbs.db
 reference/
 shots/test_*.png
+rust-engine/target/
+blood-engine/.blood/

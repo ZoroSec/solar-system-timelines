@@ -4,6 +4,15 @@
    No chart library, no WebGL, no animation loop. The SVGs are drawn once
    per layout width and redrawn on resize. */
 
+import {
+  initEngines,
+  engine,
+  auditMetrics,
+  formatBytes,
+  formatExpansion,
+  bindThemeToggle,
+} from "./wasm-bridge.js";
+
 const NS = "http://www.w3.org/2000/svg";
 
 const state = {
@@ -1076,5 +1085,51 @@ window.addEventListener("resize", () => {
 });
 
 init();
+bindThemeToggle();
+
+initEngines().then(() => {
+  const host = $("#wasm-audit");
+  if (!host) return;
+  const set = (k, v) => {
+    const el = host.querySelector(`[data-wasm="${k}"]`);
+    if (el) el.textContent = v;
+  };
+
+  set("blood-size", engine.bloodBytes ? formatBytes(engine.bloodBytes) : "—");
+  set(
+    "blood-gzip",
+    engine.bloodGzip
+      ? `${formatBytes(engine.bloodGzip)} gzipped`
+      : engine.blood ? "loaded" : "unavailable"
+  );
+  set("rust-size", engine.rustBytes ? formatBytes(engine.rustBytes) : "—");
+  set(
+    "rust-gzip",
+    engine.rustGzip
+      ? `${formatBytes(engine.rustGzip)} gzipped`
+      : engine.rust ? "loaded" : "unavailable"
+  );
+
+  const metrics = auditMetrics();
+  if (metrics) {
+    const stretch = metrics.bloodEarthExpansion ?? metrics.rustEarthExpansion;
+    const saturn = metrics.bloodSaturnGap ?? metrics.rustSaturnGap;
+    if (stretch !== null) set("earth-stretch", formatExpansion(stretch));
+    if (saturn !== null) set("saturn-gap", `Saturn gap: ${(saturn * 100).toFixed(1)}%`);
+    if (metrics.medianDeepGap !== null && metrics.medianDatedGap !== null) {
+      set(
+        "medians",
+        `${(metrics.medianDeepGap / 1e6).toFixed(0)} Ma vs ${metrics.medianDatedGap.toFixed(0)} yr`
+      );
+    }
+  }
+
+  set(
+    "parity",
+    engine.parityChecks
+      ? `${engine.parityOk ? "PASS" : "DIFF"} (${engine.parityChecks} checks)`
+      : "Single engine"
+  );
+});
 
 

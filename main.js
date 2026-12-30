@@ -2,6 +2,21 @@ import * as THREE from "three";
 import { sunFragment, rockFragment, airFragment, gasFragment, ringFragment, ringVertexShader, craterSeeds } from "./planets.js";
 import { PLANETS, PLANET_ORDER } from "./planet-eras.js";
 import { EARTH_ERAS } from "./earth-eras.js";
+import {
+  initEngines,
+  worldIndex,
+  evalTimeline,
+  chapterPos,
+  orbitInfo,
+  formatYearsAgo,
+  formatExpansion,
+  bindThemeToggle,
+  bindEngineInspector,
+  MODE_EDITORIAL,
+  MODE_LOG,
+  MODE_LINEAR,
+} from "./wasm-bridge.js";
+import { startStarfield } from "./starfield.js";
 
 /* ---------------------------------------------------------------------
    The story. Positions are hand-placed on the line: deep time is not
@@ -182,10 +197,24 @@ const playhead = document.querySelector("#playhead");
 const endStart = document.querySelector("#end-start");
 const endFinish = document.querySelector("#end-finish");
 const hint = document.querySelector("#hint");
+const telAgeEl = document.querySelector("#tel-age");
+const telStretchEl = document.querySelector("#tel-stretch");
+const telSpanEl = document.querySelector("#tel-span");
+const telOrbitEl = document.querySelector("#tel-orbit");
+const tourBtn = document.querySelector("#tour-btn");
+const tourIcon = document.querySelector("#tour-icon");
+const tourLabel = document.querySelector("#tour-label");
+const scaleButtons = [...document.querySelectorAll("[data-scale-mode]")];
+
+const WORLD_IDX = worldIndex(PLANET_KEY || "earth");
 
 const state = {
   target: 1,
   current: 1,
+  eraTarget: 1,
+  eraCurrent: 1,
+  scaleMode: MODE_EDITORIAL,
+  playing: false,
   chapter: -1,
   dragging: false,
   spun: 0,
@@ -914,10 +943,40 @@ function applyPlanetEra(progress, elapsed) {
    Caption + timeline state
 --------------------------------------------------------------------- */
 
+function getChapterAxisPos(index) {
+  if (state.scaleMode === MODE_EDITORIAL) return ERAS[index].at;
+  return chapterPos(WORLD_IDX, index, state.scaleMode);
+}
+
+function repositionChapterTicks() {
+  chapterTicks.forEach((tick, i) => {
+    const pos = getChapterAxisPos(i);
+    tick.style.left = `${pos * 100}%`;
+    tick.dataset.at = String(pos);
+  });
+}
+
+function updateTelemetry(progress) {
+  const res = evalTimeline(WORLD_IDX, state.scaleMode, progress);
+  if (res) {
+    if (telAgeEl) telAgeEl.textContent = formatYearsAgo(res.yearsAgo);
+    if (telStretchEl) telStretchEl.textContent = `${formatExpansion(res.expansion)} vs linear`;
+    if (telSpanEl) telSpanEl.textContent = `${Math.round((1 - res.spanShare) * 100)}%`;
+  }
+  if (telOrbitEl) {
+    const key = PLANET_KEY || "earth";
+    const info = orbitInfo(WORLD_IDX, elapsed);
+    telOrbitEl.textContent = key === "sun"
+      ? "0.00 AU (star)"
+      : `${info.au.toFixed(2)} AU · ${info.periodYr >= 10 ? info.periodYr.toFixed(0) : info.periodYr.toFixed(2)} yr`;
+  }
+  return res;
+}
+
 function chapterAt(progress) {
   let index = 0;
   for (let i = 0; i < ERAS.length; i += 1) {
-    if (progress >= ERAS[i].at - 0.0001) index = i;
+    if (progress >= getChapterAxisPos(i) - 0.0001) index = i;
   }
   return index;
 }
@@ -965,11 +1024,43 @@ function renderChapter(index, animate) {
 function setTarget(progress, { source = "pointer" } = {}) {
   state.target = clamp(progress, 0, 1);
   playhead.style.left = `${state.target * 100}%`;
+  const res = updateTelemetry(state.target);
+  state.eraTarget = res ? res.editorialAt : state.target;
   const index = chapterAt(state.target);
   renderChapter(index, source !== "init");
   if (source !== "init") {
     document.body.classList.add("has-interacted");
     hint.setAttribute("aria-hidden", "true");
+  }
+  if (source === "pointer" || source === "key") {
+    setPlaying(false);
+  }
+}
+
+function setPlaying(playing) {
+  state.playing = Boolean(playing) && !REDUCED;
+  if (tourBtn) {
+    tourBtn.setAttribute("aria-pressed", String(state.playing));
+    tourBtn.classList.toggle("is-playing", state.playing);
+  }
+  if (tourIcon) tourIcon.textContent = state.playing ? "❚❚" : "▶";
+  if (tourLabel) tourLabel.textContent = state.playing ? "Pause" : "Tour";
+}
+
+function setScaleMode(mode) {
+  const prevChapter = chapterAt(state.target);
+  state.scaleMode = mode;
+  scaleButtons.forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(Number(btn.dataset.scaleMode) === mode));
+  });
+  repositionChapterTicks();
+  const nextPos = getChapterAxisPos(prevChapter);
+  setTarget(nextPos, { source: "mode" });
+  const noteElTop = document.querySelector(".masthead__note");
+  if (noteElTop && !PLANET_INTRO) {
+    if (mode === MODE_LINEAR) noteElTop.textContent = "Linear time — true duration";
+    else if (mode === MODE_LOG) noteElTop.textContent = "Logarithmic time — log₁₀(1 + years)";
+    else noteElTop.textContent = "Editorial spacing, not to scale";
   }
 }
 
@@ -1033,7 +1124,37 @@ scrubber.addEventListener("keydown", (event) => {
   const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp" ? -1 : 1;
   const current = chapterAt(state.target);
   const next = clamp(current + direction, 0, ERAS.length - 1);
-  setTarget(ERAS[next].at, { source: "key" });
+  setTarget(getChapterAxisPos(next), { source: "key" });
+});
+
+scaleButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setScaleMode(Number(btn.dataset.scaleMode));
+  });
+});
+
+if (tourBtn) {
+  tourBtn.addEventListener("click", () => {
+    if (state.playing) {
+      setPlaying(false);
+    } else {
+      if (state.target >= 0.995) setTarget(0, { source: "tour" });
+      setPlaying(true);
+    }
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.code !== "Space") return;
+  const tag = (event.target && event.target.tagName) || "";
+  if (tag === "BUTTON" || tag === "A" || tag === "INPUT" || tag === "SELECT") return;
+  event.preventDefault();
+  if (state.playing) {
+    setPlaying(false);
+  } else {
+    if (state.target >= 0.995) setTarget(0, { source: "tour" });
+    setPlaying(true);
+  }
 });
 
 /* rotation of the globe itself */
@@ -1094,10 +1215,21 @@ function tick(now) {
     resizeScene();
   }
 
+  if (state.playing && !REDUCED) {
+    const next = state.target + dt * 0.055;
+    if (next >= 1) {
+      setTarget(1, { source: "tour" });
+      setPlaying(false);
+    } else {
+      setTarget(next, { source: "tour" });
+    }
+  }
+
   const keep = 1 - Math.exp(-dt * 10.5);
   state.current += (state.target - state.current) * keep;
+  state.eraCurrent += (state.eraTarget - state.eraCurrent) * keep;
 
-  const spin = applyEra(state.current, elapsed);
+  const spin = applyEra(state.eraCurrent, elapsed);
   state.viewSpin += (spin - state.viewSpin) * (1 - Math.exp(-dt * 5.2));
 
   if (!REDUCED) {
@@ -1172,11 +1304,21 @@ async function boot() {
   const startEra = ERAS[startIndex];
   state.target = startEra.at;
   state.current = startEra.at;
+  state.eraTarget = startEra.at;
+  state.eraCurrent = startEra.at;
   state.viewSpin = startEra.spin;
 
   setTarget(startEra.at, { source: "init" });
   applyEra(startEra.at, 0);
   renderer.setAnimationLoop(tick);
+
+  bindThemeToggle();
+  initEngines().then(() => {
+    bindEngineInspector();
+    repositionChapterTicks();
+    updateTelemetry(state.target);
+    startStarfield(document.querySelector("#starfield-canvas"), { count: 210, seed: 1337 + WORLD_IDX * 97 });
+  });
 
   // Give the local textures a moment, but never leave the page blank.
   // Planet timelines are fully procedural, so there is nothing to await.

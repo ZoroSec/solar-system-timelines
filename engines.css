@@ -1,0 +1,638 @@
+/* Shared UI components for the Blood + Rust WebAssembly upgrade:
+ * - Paper / Observatory theme tokens
+ * - Masthead theme toggle
+ * - Subtle Engine Inspector pill & popover
+ * - Ambient starfield layer (home + timeline only)
+ * - Timeline scale-mode switcher, tour button & live telemetry strip
+ */
+
+:root[data-theme="observatory"] {
+  --paper: #07090e;
+  --paper-edge: #0c1018;
+  --ink: #f1efe9;
+  --muted: #9b9890;
+  --quiet: #68665f;
+  --tick: rgba(241, 239, 233, 0.22);
+  --tick-strong: rgba(241, 239, 233, 0.44);
+  --hairline: rgba(241, 239, 233, 0.11);
+  --hairline-strong: rgba(241, 239, 233, 0.22);
+  --soft-ink: #c9c6be;
+  --signal: #e37b4b;
+  --signal-soft: rgba(227, 123, 75, 0.16);
+  --deep-fill: #272c3a;
+  --deep-stroke: #4c5368;
+  --surface: rgba(14, 18, 28, 0.88);
+  --surface-solid: #10141f;
+  --surface-soft: rgba(241, 239, 233, 0.06);
+}
+
+:root[data-theme="observatory"] body {
+  background:
+    radial-gradient(120% 85% at 50% 34%, #131a2b 0%, #090c14 52%, #05060a 100%);
+  color: var(--ink);
+}
+
+:root[data-theme="observatory"] ::selection {
+  color: #07090e;
+  background: #f1efe9;
+}
+
+:root[data-theme="observatory"] .grain {
+  opacity: 0.045;
+  mix-blend-mode: screen;
+}
+
+:root[data-theme="observatory"] .body__name {
+  color: #9e9b93;
+}
+
+:root[data-theme="observatory"] .body--earth .body__name,
+:root[data-theme="observatory"] .body.is-active .body__name {
+  color: #f6f4ee;
+}
+
+:root[data-theme="observatory"] .body__shadow {
+  background: radial-gradient(ellipse at 50% 50%,
+    rgba(255, 224, 178, 0.10) 0%,
+    rgba(130, 170, 255, 0.05) 52%,
+    rgba(0, 0, 0, 0) 100%);
+}
+
+:root[data-theme="observatory"] .body__glow {
+  background:
+    radial-gradient(circle closest-side at 50% 50%,
+      rgba(255, 198, 92, 0.62) 0%,
+      rgba(255, 132, 32, 0.30) 44%,
+      rgba(255, 86, 16, 0.10) 68%,
+      rgba(255, 72, 0, 0) 82%);
+  filter: blur(8px);
+}
+
+:root[data-theme="observatory"] .globe__shadow {
+  background: radial-gradient(50% 50% at 50% 50%,
+    rgba(120, 165, 255, 0.16) 0%,
+    rgba(120, 165, 255, 0.05) 48%,
+    rgba(0, 0, 0, 0) 100%);
+}
+
+:root[data-theme="observatory"] .home:hover,
+:root[data-theme="observatory"] .home:focus-visible {
+  background: rgba(241, 239, 233, 0.08);
+}
+
+:root[data-theme="observatory"] .colophon {
+  color: rgba(241, 239, 233, 0.36);
+}
+
+:root[data-theme="observatory"] .noscript {
+  background: #10141f;
+  color: #f1efe9;
+}
+
+:root[data-theme="observatory"] .prose code,
+:root[data-theme="observatory"] .chart__source code {
+  background: rgba(241, 239, 233, 0.09);
+}
+
+:root[data-theme="observatory"] .dataset {
+  background: rgba(14, 18, 28, 0.65);
+}
+
+:root[data-theme="observatory"] .field input,
+:root[data-theme="observatory"] .field select {
+  background: rgba(9, 12, 20, 0.85);
+}
+
+:root[data-theme="observatory"] .pill--today,
+:root[data-theme="observatory"] .no-script {
+  background: #141926;
+  border-color: rgba(241, 239, 233, 0.25);
+}
+
+/* Smooth theme transition */
+body {
+  transition: background-color 0.45s ease, color 0.35s ease;
+}
+
+/* Ambient cosmic starfield (only on index.html and timeline.html) */
+.starfield-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 0.6s ease;
+}
+
+:root[data-theme="observatory"] .starfield-canvas {
+  opacity: 1;
+}
+
+/* Theme toggle button */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--surface-soft, rgba(23, 23, 20, 0.04));
+}
+
+.theme-toggle__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.75;
+}
+
+:root[data-theme="observatory"] .theme-toggle__dot {
+  background: #f5c16c;
+  box-shadow: 0 0 6px rgba(245, 193, 108, 0.8);
+}
+
+/* Subtle Engine Pill + Inspector Popover */
+.engine-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.engine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+
+:root[data-theme="observatory"] .engine-pill {
+  background: rgba(16, 20, 31, 0.72);
+  color: #b7b4ac;
+}
+
+.engine-pill:hover,
+.engine-pill:focus-visible {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.engine-pill__dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: #b2542b;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.engine-pill.is-verified .engine-pill__dot {
+  background: #2f855a;
+  box-shadow: 0 0 0 2px rgba(47, 133, 90, 0.2);
+}
+
+:root[data-theme="observatory"] .engine-pill.is-verified .engine-pill__dot {
+  background: #48bb78;
+  box-shadow: 0 0 7px rgba(72, 187, 120, 0.6);
+}
+
+.engine-panel {
+  position: fixed;
+  right: clamp(22px, 3.4vw, 44px);
+  bottom: 52px;
+  z-index: 90;
+  width: min(320px, calc(100vw - 32px));
+  padding: 15px 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 10px;
+  background: rgba(251, 251, 249, 0.96);
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgba(15, 15, 12, 0.14);
+  backdrop-filter: blur(14px);
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-align: left;
+  pointer-events: auto;
+}
+
+:root[data-theme="observatory"] .engine-panel {
+  background: rgba(12, 16, 25, 0.95);
+  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.55);
+}
+
+.engine-panel[hidden] {
+  display: none;
+}
+
+.engine-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.engine-panel__title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.engine-panel__load {
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.engine-panel__rows {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.engine-panel__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.engine-panel__key {
+  color: var(--muted);
+}
+
+.engine-panel__val {
+  font-weight: 500;
+  text-align: right;
+}
+
+.engine-panel__val--blood {
+  color: #b2542b;
+}
+
+:root[data-theme="observatory"] .engine-panel__val--blood {
+  color: #e88456;
+}
+
+.engine-panel__bars {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.engine-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.engine-bar__track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--hairline);
+}
+
+.engine-bar__fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.engine-bar__fill--blood {
+  width: 71.2%;
+  background: #b2542b;
+}
+
+.engine-bar__fill--rust {
+  width: 100%;
+  background: var(--ink);
+  opacity: 0.65;
+}
+
+:root[data-theme="observatory"] .engine-bar__fill--blood {
+  background: #e88456;
+}
+
+.engine-panel__bench {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.engine-panel__btn {
+  padding: 4px 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.engine-panel__btn:hover {
+  border-color: var(--ink);
+  background: var(--surface-soft, rgba(23, 23, 20, 0.05));
+}
+
+.engine-panel__bench-out {
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.engine-panel__links {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 10px;
+}
+
+.engine-panel__links a {
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px solid var(--hairline-strong);
+}
+
+.engine-panel__links a:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+/* Solar homepage orbital telemetry chip */
+.solar__telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 10px auto 0;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.solar__telemetry span {
+  white-space: nowrap;
+}
+
+.solar__telemetry strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+/* Timeline controls bar (Scale Mode Switcher + Tour Play) */
+.controls {
+  position: relative;
+  z-index: 9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.9s var(--ease-out) 0.55s, transform 0.9s var(--ease-out) 0.55s;
+}
+
+body.is-ready .controls {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.scale-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+:root[data-theme="observatory"] .scale-switch {
+  background: rgba(16, 20, 31, 0.72);
+}
+
+.scale-switch__btn {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.25s ease, background-color 0.25s ease;
+}
+
+.scale-switch__btn:hover {
+  color: var(--ink);
+}
+
+.scale-switch__btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tour-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+
+:root[data-theme="observatory"] .tour-btn {
+  background: rgba(16, 20, 31, 0.72);
+}
+
+.tour-btn:hover,
+.tour-btn:focus-visible {
+  border-color: var(--ink);
+}
+
+.tour-btn.is-playing {
+  border-color: #b2542b;
+  color: #b2542b;
+}
+
+:root[data-theme="observatory"] .tour-btn.is-playing {
+  border-color: #e88456;
+  color: #e88456;
+}
+
+/* Live WASM telemetry strip beneath the scrubber */
+.telemetry {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 0.9s var(--ease-out) 0.65s;
+}
+
+body.is-ready .telemetry {
+  opacity: 1;
+}
+
+.telemetry strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.telemetry__stretch {
+  color: #b2542b;
+  font-weight: 600;
+}
+
+:root[data-theme="observatory"] .telemetry__stretch {
+  color: #e88456;
+}
+
+/* Smooth tick glide when switching Editorial / Log / Linear */
+.tick {
+  transition: left 0.55s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.45s ease;
+}
+
+/* Colophon engine placement */
+.colophon__engines {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+/* Data page WASM Audit Strip (no canvas, no rAF, no overflow: hidden) */
+.wasm-audit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 22px 0 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--hairline-strong, rgba(23, 23, 20, 0.14));
+  border-radius: 6px;
+  background: var(--surface-soft, rgba(23, 23, 20, 0.025));
+}
+
+.wasm-audit__item {
+  display: grid;
+  gap: 3px;
+}
+
+.wasm-audit__label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wasm-audit__value {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.wasm-audit__value--accent {
+  color: #b2542b;
+}
+
+:root[data-theme="observatory"] .wasm-audit__value--accent {
+  color: #e88456;
+}
+
+.wasm-audit__sub {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+  .engine-panel {
+    right: 16px;
+    left: 16px;
+    width: auto;
+    bottom: 50px;
+  }
+
+  .telemetry {
+    gap: 3px 10px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tick {
+    transition: background-color 0.01ms ease;
+  }
+}

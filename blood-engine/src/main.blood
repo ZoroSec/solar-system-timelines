@@ -1,0 +1,374 @@
+// Blood Language WebAssembly engine for solar-system-timelines.
+// Compiles to a compact, zero-GC wasm32-unknown-unknown module.
+namespace solar_blood
+
+const PI: f64 = 3.14159265358979323846
+const TAU: f64 = 6.28318530717958647692
+
+const MODE_EDITORIAL: u32 = 0
+const MODE_LOG: u32 = 1
+const MODE_LINEAR: u32 = 2
+
+priv fn clamp01(x: f64) -> f64 {
+    if x < 0.0 {
+        0.0
+    } else if x > 1.0 {
+        1.0
+    } else {
+        x
+    }
+}
+
+priv fn rem_tau(x: f64) -> f64 {
+    let q = std.f64.floor(x / TAU)
+    x - q * TAU
+}
+
+priv fn lerp(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
+priv fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+    let denom = edge1 - edge0
+    if std.f64.abs(denom) < 1e-18 {
+        if x >= edge1 { 1.0 } else { 0.0 }
+    } else {
+        let t = clamp01((x - edge0) / denom)
+        t * t * (3.0 - 2.0 * t)
+    }
+}
+
+priv fn lerp_rgb(c1: u32, c2: u32, t: f64) -> u32 {
+    let u = clamp01(t)
+    let r1 = ((c1 >> 16) & 255).to_f64()
+    let g1 = ((c1 >> 8) & 255).to_f64()
+    let b1 = (c1 & 255).to_f64()
+    let r2 = ((c2 >> 16) & 255).to_f64()
+    let g2 = ((c2 >> 8) & 255).to_f64()
+    let b2 = (c2 & 255).to_f64()
+    let r = clamp01((r1 + (r2 - r1) * u) / 255.0) * 255.0
+    let g = clamp01((g1 + (g2 - g1) * u) / 255.0) * 255.0
+    let b = clamp01((b1 + (b2 - b1) * u) / 255.0) * 255.0
+    let ri = std.f64.round(r).to_u32()
+    let gi = std.f64.round(g).to_u32()
+    let bi = std.f64.round(b).to_u32()
+    (ri << 16) | (gi << 8) | bi
+}
+
+priv fn years_to_log_pos(years_ago: f64, max_years: f64) -> f64 {
+    if max_years <= 0.0 {
+        1.0
+    } else {
+        let y = if years_ago < 0.0 { 0.0 } else { years_ago }
+        let hi = std.f64.log10(1.0 + max_years)
+        let lo = std.f64.log10(1.0 + y)
+        clamp01(1.0 - lo / hi)
+    }
+}
+
+priv fn log_pos_to_years(pos: f64, max_years: f64) -> f64 {
+    if max_years <= 0.0 {
+        0.0
+    } else {
+        let u = clamp01(pos)
+        let hi = std.f64.log10(1.0 + max_years)
+        let exp = (1.0 - u) * hi
+        let y = std.f64.pow(10.0, exp) - 1.0
+        if y < 0.0 {
+            0.0
+        } else if y > max_years {
+            max_years
+        } else {
+            y
+        }
+    }
+}
+
+priv fn years_to_linear_pos(years_ago: f64, max_years: f64) -> f64 {
+    if max_years <= 0.0 {
+        1.0
+    } else {
+        clamp01(1.0 - years_ago / max_years)
+    }
+}
+
+priv fn local_expansion(d_line: f64, d_time: f64) -> f64 {
+    if d_time <= 1e-18 { 0.0 } else { d_line / d_time }
+}
+
+priv fn world_offset(world_idx: u32) -> u64 {
+    let w = world_idx.to_u64()
+    let clamped = if w >= WORLD_COUNT { WORLD_COUNT - 1 } else { w }
+    clamped * CHAPTERS_PER_WORLD
+}
+
+priv fn chapter_pos_inner(world_idx: u32, chapter: u32, mode: u32) -> f64 {
+    let off = world_offset(world_idx)
+    let c0 = chapter.to_u64()
+    let c = if c0 >= CHAPTERS_PER_WORLD { CHAPTERS_PER_WORLD - 1 } else { c0 }
+    let max_y = YEARS_AGO[off]
+    let y = YEARS_AGO[off + c]
+    if mode == MODE_LOG {
+        years_to_log_pos(y, max_y)
+    } else if mode == MODE_LINEAR {
+        years_to_linear_pos(y, max_y)
+    } else {
+        LAYOUT_AT[off + c]
+    }
+}
+
+priv fn segment_expansion(world_idx: u32, seg: u64) -> f64 {
+    let off = world_offset(world_idx)
+    let s = if seg >= CHAPTERS_PER_WORLD - 1 { CHAPTERS_PER_WORLD - 2 } else { seg }
+    let max_y = YEARS_AGO[off]
+    let d_line = LAYOUT_AT[off + s + 1] - LAYOUT_AT[off + s]
+    let d_time = (YEARS_AGO[off + s] - YEARS_AGO[off + s + 1]) / max_y
+    local_expansion(d_line, d_time)
+}
+
+priv fn max_gap_share_inner(world_idx: u32) -> f64 {
+    let off = world_offset(world_idx)
+    let max_y = YEARS_AGO[off]
+    let best: f64 = 0.0
+    for i in 0u64..(CHAPTERS_PER_WORLD - 1) {
+        let gap = YEARS_AGO[off + i] - YEARS_AGO[off + i + 1]
+        if gap > best {
+            best = gap
+        }
+    }
+    if max_y > 0.0 { best / max_y } else { 0.0 }
+}
+
+priv fn solve_kepler_inner(mean_anom: f64, ecc: f64) -> f64 {
+    let m = rem_tau(mean_anom)
+    let e = if ecc < 0.0 {
+        0.0
+    } else if ecc > 0.99 {
+        0.99
+    } else {
+        ecc
+    }
+    let start = if e < 0.8 { m } else { PI }
+    loop (i: u64 = 0, ea: f64 = start) {
+        if i >= 8 {
+            break ea
+        }
+        let f = ea - e * std.f64.sin(ea) - m
+        let fp = 1.0 - e * std.f64.cos(ea)
+        let next_ea = if std.f64.abs(fp) < 1e-12 { ea } else { ea - f / fp }
+        continue(i + 1, next_ea)
+    }
+}
+
+priv fn kepler_angle_inner(world_idx: u32, elapsed_sec: f64) -> f64 {
+    let w0 = world_idx.to_u64()
+    let w = if w0 >= WORLD_COUNT { WORLD_COUNT - 1 } else { w0 }
+    let period = ORBIT_PERIOD_YR[w]
+    if period <= 0.0 {
+        0.0
+    } else {
+        let speed = TAU / (180.0 * std.f64.pow(period, 0.65))
+        let phase0 = w.to_f64() * 1.0471975511965976
+        let ecc = ORBIT_ECC[w]
+        let ea = solve_kepler_inner(phase0 + elapsed_sec * speed, ecc)
+        let sin_v = std.f64.sqrt(1.0 - ecc * ecc) * std.f64.sin(ea) / (1.0 - ecc * std.f64.cos(ea))
+        let cos_v = (std.f64.cos(ea) - ecc) / (1.0 - ecc * std.f64.cos(ea))
+        std.f64.atan2(sin_v, cos_v)
+    }
+}
+
+@overflow(wrap)
+priv fn hash01_inner(seed: u32) -> f64 {
+    let x = seed + 2654435769
+    x = (x ^ (x >> 16)) * 2246822507
+    x = (x ^ (x >> 13)) * 3266489909
+    x = x ^ (x >> 16)
+    x.to_f64() / 4294967296.0
+}
+
+// ---------------------------------------------------------------------------
+// Exported C/WebAssembly ABI
+// ---------------------------------------------------------------------------
+
+@export("blood_abi_version")
+pub fn blood_abi_version() -> u32 { 1 }
+
+@export("blood_clamp01")
+pub fn blood_clamp01(x: f64) -> f64 { clamp01(x) }
+
+@export("blood_lerp")
+pub fn blood_lerp(a: f64, b: f64, t: f64) -> f64 { lerp(a, b, t) }
+
+@export("blood_smoothstep")
+pub fn blood_smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 { smoothstep(edge0, edge1, x) }
+
+@export("blood_lerp_rgb")
+pub fn blood_lerp_rgb(c1: u32, c2: u32, t: f64) -> u32 { lerp_rgb(c1, c2, t) }
+
+@export("blood_years_to_log_pos")
+pub fn blood_years_to_log_pos(years_ago: f64, max_years: f64) -> f64 {
+    years_to_log_pos(years_ago, max_years)
+}
+
+@export("blood_years_to_linear_pos")
+pub fn blood_years_to_linear_pos(years_ago: f64, max_years: f64) -> f64 {
+    years_to_linear_pos(years_ago, max_years)
+}
+
+@export("blood_local_expansion")
+pub fn blood_local_expansion(d_line: f64, d_time: f64) -> f64 {
+    local_expansion(d_line, d_time)
+}
+
+@export("blood_solve_kepler")
+pub fn blood_solve_kepler(mean_anom: f64, ecc: f64) -> f64 {
+    solve_kepler_inner(mean_anom, ecc)
+}
+
+@export("blood_kepler_angle")
+pub fn blood_kepler_angle(world_idx: u32, elapsed_sec: f64) -> f64 {
+    kepler_angle_inner(world_idx, elapsed_sec)
+}
+
+@export("blood_world_distance_au")
+pub fn blood_world_distance_au(world_idx: u32) -> f64 {
+    let w0 = world_idx.to_u64()
+    let w = if w0 >= WORLD_COUNT { WORLD_COUNT - 1 } else { w0 }
+    ORBIT_AU[w]
+}
+
+@export("blood_world_period_yr")
+pub fn blood_world_period_yr(world_idx: u32) -> f64 {
+    let w0 = world_idx.to_u64()
+    let w = if w0 >= WORLD_COUNT { WORLD_COUNT - 1 } else { w0 }
+    ORBIT_PERIOD_YR[w]
+}
+
+@export("blood_world_ecc")
+pub fn blood_world_ecc(world_idx: u32) -> f64 {
+    let w0 = world_idx.to_u64()
+    let w = if w0 >= WORLD_COUNT { WORLD_COUNT - 1 } else { w0 }
+    ORBIT_ECC[w]
+}
+
+@export("blood_hash01")
+pub fn blood_hash01(seed: u32) -> f64 { hash01_inner(seed) }
+
+@export("blood_chapter_pos")
+pub fn blood_chapter_pos(world_idx: u32, chapter: u32, mode: u32) -> f64 {
+    chapter_pos_inner(world_idx, chapter, mode)
+}
+
+@export("blood_eval_timeline")
+pub fn blood_eval_timeline(world_idx: u32, mode: u32, u_raw: f64, mut out_buf: [f64]) -> u32 {
+    if out_buf.len() < 8 {
+        0
+    } else {
+        let off = world_offset(world_idx)
+        let max_y = YEARS_AGO[off]
+        let u = clamp01(u_raw)
+
+        let seg: u64 = 0
+        for i in 0u64..(CHAPTERS_PER_WORLD - 1) {
+            let p0 = chapter_pos_inner(world_idx, i.to_u32(), mode)
+            let p1 = chapter_pos_inner(world_idx, (i + 1).to_u32(), mode)
+            if u >= p0 && u <= p1 {
+                seg = i
+                break
+            }
+            if u > p1 {
+                seg = i + 1
+            }
+        }
+        if seg >= CHAPTERS_PER_WORLD - 1 {
+            seg = CHAPTERS_PER_WORLD - 2
+        }
+
+        let p0 = chapter_pos_inner(world_idx, seg.to_u32(), mode)
+        let p1 = chapter_pos_inner(world_idx, (seg + 1).to_u32(), mode)
+        let ed0 = LAYOUT_AT[off + seg]
+        let ed1 = LAYOUT_AT[off + seg + 1]
+        let y0 = YEARS_AGO[off + seg]
+        let y1 = YEARS_AGO[off + seg + 1]
+
+        let lin_t = if std.f64.abs(p1 - p0) < 1e-18 {
+            0.0
+        } else {
+            clamp01((u - p0) / (p1 - p0))
+        }
+        let sm_t = smoothstep(p0, p1, u)
+
+        let years_ago = if mode == MODE_LOG {
+            log_pos_to_years(u, max_y)
+        } else if mode == MODE_LINEAR {
+            (1.0 - u) * max_y
+        } else {
+            lerp(y0, y1, lin_t)
+        }
+
+        let ed_at = if mode == MODE_EDITORIAL { u } else { lerp(ed0, ed1, lin_t) }
+        let d_line = ed1 - ed0
+        let d_time = if max_y > 0.0 { (y0 - y1) / max_y } else { 0.0 }
+        let expansion = local_expansion(d_line, d_time)
+
+        let chapter_idx: u64 = 0
+        for i in 0u64..CHAPTERS_PER_WORLD {
+            if u >= chapter_pos_inner(world_idx, i.to_u32(), mode) - 0.0001 {
+                chapter_idx = i
+            }
+        }
+
+        let span_share = if max_y > 0.0 { clamp01(years_ago / max_y) } else { 0.0 }
+        let linear_at = years_to_linear_pos(years_ago, max_y)
+        let log_at = years_to_log_pos(years_ago, max_y)
+
+        out_buf[0] = chapter_idx.to_f64()
+        out_buf[1] = sm_t
+        out_buf[2] = years_ago
+        out_buf[3] = ed_at
+        out_buf[4] = expansion
+        out_buf[5] = span_share
+        out_buf[6] = linear_at
+        out_buf[7] = log_at
+        8
+    }
+}
+
+@export("blood_audit_earth_expansion")
+pub fn blood_audit_earth_expansion() -> f64 {
+    segment_expansion(3, CHAPTERS_PER_WORLD - 2)
+}
+
+@export("blood_audit_earth_last_vs_first")
+pub fn blood_audit_earth_last_vs_first() -> f64 {
+    let first = segment_expansion(3, 0)
+    let last = segment_expansion(3, CHAPTERS_PER_WORLD - 2)
+    if first > 0.0 { last / first } else { 0.0 }
+}
+
+@export("blood_audit_max_gap_share")
+pub fn blood_audit_max_gap_share(world_idx: u32) -> f64 {
+    max_gap_share_inner(world_idx)
+}
+
+@export("blood_step_orbits")
+pub fn blood_step_orbits(elapsed_sec: f64, mut out_buf: [f64]) -> u32 {
+    if out_buf.len() < 40 {
+        0
+    } else {
+        for w in 0u64..WORLD_COUNT {
+            let angle = kepler_angle_inner(w.to_u32(), elapsed_sec)
+            let au = ORBIT_AU[w]
+            let ecc = ORBIT_ECC[w]
+            let r = au * (1.0 - ecc * ecc) / (1.0 + ecc * std.f64.cos(angle))
+            let base = w * 4
+            out_buf[base] = angle
+            out_buf[base + 1] = r
+            out_buf[base + 2] = r * std.f64.cos(angle)
+            out_buf[base + 3] = r * std.f64.sin(angle)
+        }
+        10
+    }
+}
+
+pub fn main() {}

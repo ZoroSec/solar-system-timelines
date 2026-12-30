@@ -1,0 +1,30 @@
+Package {
+    name: "solar_blood"
+    version: "0.1.0"
+    entry: "solar_blood.main"
+    caps: []
+    ffi: Ffi {
+        symbols: [
+            "blood_abi_version",
+            "blood_clamp01",
+            "blood_lerp",
+            "blood_smoothstep",
+            "blood_lerp_rgb",
+            "blood_years_to_log_pos",
+            "blood_years_to_linear_pos",
+            "blood_local_expansion",
+            "blood_kepler_angle",
+            "blood_solve_kepler",
+            "blood_world_distance_au",
+            "blood_world_period_yr",
+            "blood_world_ecc",
+            "blood_hash01",
+            "blood_chapter_pos",
+            "blood_eval_timeline",
+            "blood_audit_earth_expansion",
+            "blood_audit_earth_last_vs_first",
+            "blood_audit_max_gap_share",
+            "blood_step_orbits",
+        ]
+    }
+}

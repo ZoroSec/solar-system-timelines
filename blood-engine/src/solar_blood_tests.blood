@@ -1,0 +1,49 @@
+namespace solar_blood
+
+test "earth distortion matches published audit" {
+    let exp = blood_audit_earth_expansion()
+    assert std.f64.abs(exp - 43.90909) < 0.01
+    let ratio = blood_audit_earth_last_vs_first()
+    assert ratio > 380.0 && ratio < 405.0
+}
+
+test "saturn and earth gap shares match" {
+    let saturn = blood_audit_max_gap_share(7)
+    assert std.f64.abs(saturn - 0.93478) < 0.01
+    let earth = blood_audit_max_gap_share(3)
+    assert std.f64.abs(earth - 0.66667) < 0.01
+}
+
+test "log axis roundtrip holds" {
+    let max_y: f64 = 13800000000.0
+    let ys: [f64; 5] = [0.0, 50.0, 66000000.0, 4600000000.0, 13800000000.0]
+    for y in ys {
+        let p = blood_years_to_log_pos(y, max_y)
+        let back = log_pos_to_years(p, max_y)
+        assert std.f64.abs(back - y) < 0.01 + y * 1e-9
+    }
+}
+
+test "chapter positions are monotonic across all worlds and modes" {
+    for w in 0u32..10u32 {
+        for mode in 0u32..3u32 {
+            let prev: f64 = -1.0
+            for c in 0u32..9u32 {
+                let p = blood_chapter_pos(w, c, mode)
+                assert p >= prev - 1e-12
+                prev = p
+            }
+        }
+    }
+}
+
+test "kepler solver converges" {
+    let ea = solve_kepler_inner(1.25, 0.2056)
+    let resid = std.f64.abs(ea - 0.2056 * std.f64.sin(ea) - 1.25)
+    assert resid < 1e-10
+}
+
+test "rgb lerp blends cleanly" {
+    let mid = blood_lerp_rgb(0x000000, 0xffffff, 0.5)
+    assert mid == 0x808080
+}

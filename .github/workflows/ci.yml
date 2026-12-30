@@ -38,3 +38,34 @@ jobs:
 
       - name: Run data and page tests
         run: python -m pytest -q
+
+  rust-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Run Rust unit tests
+        working-directory: rust-engine
+        run: cargo test
+
+      - name: Verify Blood and Rust WASM parity
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const { instance: bInst } = await WebAssembly.instantiate(fs.readFileSync("assets/solar_blood.wasm"), {});
+            const { instance: rInst } = await WebAssembly.instantiate(fs.readFileSync("assets/solar_rust.wasm"), {});
+            if (bInst.exports.__wasm_call_ctors) bInst.exports.__wasm_call_ctors();
+            const b = bInst.exports, r = rInst.exports;
+            let maxDiff = 0;
+            for (let w = 0; w < 10; w++) {
+              for (let m = 0; m < 3; m++) {
+                for (let c = 0; c < 9; c++) {
+                  maxDiff = Math.max(maxDiff, Math.abs(b.blood_chapter_pos(w, c, m) - r.rust_chapter_pos(w, c, m)));
+                }
+              }
+              maxDiff = Math.max(maxDiff, Math.abs(b.blood_audit_max_gap_share(w) - r.rust_audit_max_gap_share(w)));
+            }
+            console.log("WASM parity maxDiff =", maxDiff);
+            if (maxDiff > 1e-9) process.exit(1);
+          '

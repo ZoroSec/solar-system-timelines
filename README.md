@@ -24,6 +24,34 @@ behind it — and measures what the layout does to time.
 
 ![The data story](shots/data.png)
 
+## Dual WebAssembly Engines (Blood + Rust)
+
+The timeline math, deep-time distortion audit, Keplerian orbital mechanics, and
+ambient cosmic particle simulation run inside **two real WebAssembly modules**
+compiled from the same canonical `data/events.csv` table:
+
+| Engine | Source | Target | Raw Size | Gzipped | Role |
+|---|---|---|---|---|---|
+| **Blood `0.0.27`** | [`blood-engine/`](blood-engine/) | `wasm32-unknown-unknown` | **31.2 KB** | **12.7 KB** | Timeline evaluation, distortion math, Keplerian solver, orbital ephemeris |
+| **Rust `1.101`** | [`rust-engine/`](rust-engine/) | `wasm32-unknown-unknown` | **40.9 KB** | **17.8 KB** | Cross-language parity audit, dataset medians, zero-GC starfield particle simulation |
+
+- **Blood is 28.8% smaller gzipped** (`12.7 KB` vs `17.8 KB`) with zero GC and zero lifetime annotations.
+- Every page load cross-checks **298 evaluations** between Blood and Rust (`max |Δ| = 4.44 × 10⁻¹⁶`).
+- New interactive controls:
+  - **Editorial / Log₁₀ Time / Linear Time** axis switcher on `/timeline.html` — ticks glide live between scales to make distortion physically visible.
+  - **Auto-play Tour** (`▶ Tour` or `Space`) to glide smoothly through all nine chapters.
+  - **Observatory / Paper** theme toggle across all three pages.
+  - **Dual WASM Engine Inspector** pill (with live module sizes, parity badge, and a 20,000-eval browser benchmark).
+  - **Live Keplerian telemetry** on hover across the solar-system lineup.
+
+Rebuild the `.wasm` modules and data tables from `data/events.csv`:
+
+```bash
+python tools/gen_wasm_data.py
+cd rust-engine && cargo test && cargo build --target wasm32-unknown-unknown --release
+cd ../blood-engine && blood test --engine vm && blood lint && blood build --target wasm32-unknown-unknown --emit cdylib --release -o ../assets/solar_blood.wasm
+```
+
 ## The question
 
 A timeline is a chart. If its marks are placed for legibility rather than

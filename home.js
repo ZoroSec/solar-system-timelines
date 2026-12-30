@@ -9,6 +9,14 @@ import {
   ringVertexShader,
   craterSeeds,
 } from "./planets.js";
+import {
+  initEngines,
+  worldIndex,
+  orbitInfo,
+  bindThemeToggle,
+  bindEngineInspector,
+} from "./wasm-bridge.js";
+import { startStarfield } from "./starfield.js";
 
 /* The homepage's textured Earth preview — only ever drawn here, so it
    stays local while the other worlds share planets.js. */
@@ -71,6 +79,7 @@ const readout = document.querySelector("#readout");
 const subjectEl = document.querySelector("#readout-subject");
 const factEl = document.querySelector("#readout-fact");
 const ctaEl = document.querySelector(".solar__cta");
+const homeTelemetryEl = document.querySelector("#home-telemetry");
 
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DEFAULT_FACT = "One star, eight planets, one moon — every one of them has a timeline.";
@@ -531,9 +540,29 @@ function setReadout(key) {
   if (key) {
     ctaEl.textContent = `Explore ${subject}'s timeline`;
     ctaEl.href = `./timeline.html?planet=${key}`;
+    if (homeTelemetryEl) {
+      const info = orbitInfo(worldIndex(key), elapsed);
+      const dist = key === "sun" ? "0.00 AU (barycenter)" : `${info.au.toFixed(3)} AU`;
+      const period = key === "sun"
+        ? "reference frame"
+        : key === "moon"
+          ? "27.3 days (sidereal)"
+          : `${info.periodYr >= 10 ? info.periodYr.toFixed(1) : info.periodYr.toFixed(3)} yr`;
+      const deg = (((info.angle * 180) / Math.PI) % 360 + 360) % 360;
+      homeTelemetryEl.innerHTML =
+        `<span>Semi-major: <strong>${dist}</strong></span>` +
+        `<span>Period: <strong>${period}</strong></span>` +
+        `<span>Ecc: <strong>${info.ecc.toFixed(4)}</strong></span>` +
+        (key === "sun" ? "" : `<span>Phase (Blood WASM): <strong>${deg.toFixed(1)}°</strong></span>`);
+    }
   } else {
     ctaEl.textContent = "Explore Earth's timeline";
     ctaEl.href = "./timeline.html";
+    if (homeTelemetryEl) {
+      homeTelemetryEl.innerHTML =
+        `<span>Engine: <strong>Blood + Rust WASM</strong></span>` +
+        `<span>Hover a world for Keplerian telemetry</span>`;
+    }
   }
 
   if (!REDUCED) {
@@ -621,3 +650,9 @@ window.addEventListener("resize", queueLayout);
 
 document.fonts.ready.then(queueLayout).catch(() => {});
 requestAnimationFrame(queueLayout);
+
+bindThemeToggle();
+initEngines().then(() => {
+  bindEngineInspector();
+  startStarfield(document.querySelector("#starfield-canvas"), { count: 240, seed: 2026 });
+});
