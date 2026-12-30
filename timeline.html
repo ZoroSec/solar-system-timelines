@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#fbfbf9" />
   <title>Earth — a timeline</title>
   <meta name="description" content="An interactive journey through 13.8 billion years, from the Big Bang to the world outside your window." />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/instrument-sans.woff2" />
+  <link rel="preload" as="fetch" crossorigin href="./assets/solar_blood.wasm" />
+  <link rel="modulepreload" href="./assets/three.module.min.js" />
+  <link rel="modulepreload" href="./planets.js" />
+  <link rel="modulepreload" href="./wasm-bridge.js" />
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="./engines.css" />
   <script>
@@ -103,7 +108,7 @@
       <span class="engine-wrap">
         <button class="engine-pill" id="engine-pill" type="button" aria-expanded="false" aria-controls="engine-panel">
           <span class="engine-pill__dot" aria-hidden="true"></span>
-          <span class="engine-pill__label">Blood + Rust WASM</span>
+          <span class="engine-pill__label">Blood WASM</span>
         </button>
       </span>
     </span>
@@ -111,34 +116,30 @@
 
   <aside class="engine-panel" id="engine-panel" hidden aria-label="WebAssembly engine telemetry">
     <div class="engine-panel__head">
-      <span class="engine-panel__title">Dual WASM Engine</span>
+      <span class="engine-panel__title">Blood WASM Engine</span>
       <span class="engine-panel__load" data-eng="load">—</span>
     </div>
     <div class="engine-panel__rows">
       <div class="engine-panel__row">
         <span class="engine-panel__key">Blood 0.0.27 (<span data-eng="blood-status">loading</span>)</span>
-        <span class="engine-panel__val engine-panel__val--blood" data-eng="blood-size">—</span>
+        <span class="engine-panel__val engine-panel__val--blood" data-eng="blood-size">24.8 KB</span>
       </div>
       <div class="engine-panel__row">
-        <span class="engine-panel__key">Rust 1.101 (<span data-eng="rust-status">loading</span>)</span>
-        <span class="engine-panel__val" data-eng="rust-size">—</span>
+        <span class="engine-panel__key">Runtime profile</span>
+        <span class="engine-panel__val">Single module · zero GC</span>
       </div>
       <div class="engine-panel__row">
-        <span class="engine-panel__key">Cross-lang parity</span>
-        <span class="engine-panel__val" data-eng="parity">Checking…</span>
+        <span class="engine-panel__key">Textures</span>
+        <span class="engine-panel__val">Exact lossless WebP</span>
       </div>
-    </div>
-    <div class="engine-panel__bars" aria-hidden="true">
-      <div class="engine-bar"><span>Blood</span><div class="engine-bar__track"><div class="engine-bar__fill engine-bar__fill--blood"></div></div></div>
-      <div class="engine-bar"><span>Rust</span><div class="engine-bar__track"><div class="engine-bar__fill engine-bar__fill--rust"></div></div></div>
     </div>
     <div class="engine-panel__bench">
       <button class="engine-panel__btn" type="button" data-eng="run-bench">Run benchmark</button>
-      <span class="engine-panel__bench-out" data-eng="bench">20k evals ready</span>
+      <span class="engine-panel__bench-out" data-eng="bench">50k evals ready</span>
     </div>
     <div class="engine-panel__links">
       <a href="https://github.com/ZoroSec/solar-system-timelines/tree/main/blood-engine">blood-engine/</a>
-      <a href="https://github.com/ZoroSec/solar-system-timelines/tree/main/rust-engine">rust-engine/</a>
+      <a href="https://github.com/ZoroSec/solar-system-timelines/tree/main/rust-engine">rust-engine/ (CI parity)</a>
       <a href="./data.html">Data &amp; audit</a>
     </div>
   </aside>

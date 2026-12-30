@@ -617,9 +617,9 @@ function createScene() {
   };
 
   const dayTexture = load("./assets/earth_atmos_2048.jpg", THREE.SRGBColorSpace);
-  const cloudTexture = load("./assets/earth_clouds_1024.png", THREE.NoColorSpace);
+  const cloudTexture = load("./assets/earth_clouds_1024.webp", THREE.NoColorSpace);
   const specTexture = load("./assets/earth_specular_2048.jpg", THREE.NoColorSpace);
-  const pangaeaTexture = load("./assets/pangaea.png", THREE.NoColorSpace);
+  const pangaeaTexture = load("./assets/pangaea.webp", THREE.NoColorSpace);
 
   uniforms = {
     uDay: { value: dayTexture },

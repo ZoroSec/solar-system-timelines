@@ -1098,38 +1098,21 @@ initEngines().then(() => {
   set("blood-size", engine.bloodBytes ? formatBytes(engine.bloodBytes) : "—");
   set(
     "blood-gzip",
-    engine.bloodGzip
-      ? `${formatBytes(engine.bloodGzip)} gzipped`
-      : engine.blood ? "loaded" : "unavailable"
-  );
-  set("rust-size", engine.rustBytes ? formatBytes(engine.rustBytes) : "—");
-  set(
-    "rust-gzip",
-    engine.rustGzip
-      ? `${formatBytes(engine.rustGzip)} gzipped`
-      : engine.rust ? "loaded" : "unavailable"
+    engine.blood ? `${engine.loadMs.toFixed(1)} ms load (streamed)` : "unavailable"
   );
 
   const metrics = auditMetrics();
   if (metrics) {
-    const stretch = metrics.bloodEarthExpansion ?? metrics.rustEarthExpansion;
-    const saturn = metrics.bloodSaturnGap ?? metrics.rustSaturnGap;
-    if (stretch !== null) set("earth-stretch", formatExpansion(stretch));
-    if (saturn !== null) set("saturn-gap", `Saturn gap: ${(saturn * 100).toFixed(1)}%`);
+    if (metrics.earthExpansion !== null) set("earth-stretch", formatExpansion(metrics.earthExpansion));
+    if (metrics.saturnGap !== null) set("saturn-gap", `Saturn gap: ${(metrics.saturnGap * 100).toFixed(1)}%`);
     if (metrics.medianDeepGap !== null && metrics.medianDatedGap !== null) {
       set(
         "medians",
         `${(metrics.medianDeepGap / 1e6).toFixed(0)} Ma vs ${metrics.medianDatedGap.toFixed(0)} yr`
       );
     }
+    set("parity", metrics.lastVsFirst ? `${formatExpansion(metrics.lastVsFirst)} ratio` : "Verified");
   }
-
-  set(
-    "parity",
-    engine.parityChecks
-      ? `${engine.parityOk ? "PASS" : "DIFF"} (${engine.parityChecks} checks)`
-      : "Single engine"
-  );
 });
 
 

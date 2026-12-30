@@ -47,3 +47,23 @@ test "rgb lerp blends cleanly" {
     let mid = blood_lerp_rgb(0x000000, 0xffffff, 0.5)
     assert mid == 0x808080
 }
+
+test "medians match published audit" {
+    assert std.f64.abs(blood_audit_median_deep_gap() - 400000000.0) < 1.0
+    assert std.f64.abs(blood_audit_median_dated_gap() - 55.0) < 1.0
+}
+
+test "particles stay within unit bounds" {
+    let state = Vec.filled<f64>(16 * 9, 0.0)
+    let out = Vec.filled<f32>(16 * 6, 0.0)
+    let n = blood_particles_init(16, 2026, mut state.slice_mut(0, 16 * 9), mut out.slice_mut(0, 16 * 6))
+    assert n == 16
+    let m = blood_particles_step(16, 0.016, 1.5, 0.3, -0.2, mut state.slice_mut(0, 16 * 9), mut out.slice_mut(0, 16 * 6))
+    assert m == 16
+    for i in 0u64..16u64 {
+        let x = out[i * 6]
+        let y = out[i * 6 + 1]
+        assert x >= 0.0 && x <= 1.0
+        assert y >= 0.0 && y <= 1.0
+    }
+}

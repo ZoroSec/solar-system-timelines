@@ -24,32 +24,28 @@ behind it — and measures what the layout does to time.
 
 ![The data story](shots/data.png)
 
-## Dual WebAssembly Engines (Blood + Rust)
+## Ultra-Light Blood WebAssembly Runtime
 
-The timeline math, deep-time distortion audit, Keplerian orbital mechanics, and
-ambient cosmic particle simulation run inside **two real WebAssembly modules**
-compiled from the same canonical `data/events.csv` table:
+The browser ships **one ultra-light Blood `0.0.27` WebAssembly module** ([`assets/solar_blood.wasm`](assets/solar_blood.wasm), **24.8 KB raw / 13.2 KB gzipped**, built with `--opt z --lto full`) loaded via `WebAssembly.instantiateStreaming`:
 
-| Engine | Source | Target | Raw Size | Gzipped | Role |
-|---|---|---|---|---|---|
-| **Blood `0.0.27`** | [`blood-engine/`](blood-engine/) | `wasm32-unknown-unknown` | **31.2 KB** | **12.7 KB** | Timeline evaluation, distortion math, Keplerian solver, orbital ephemeris |
-| **Rust `1.101`** | [`rust-engine/`](rust-engine/) | `wasm32-unknown-unknown` | **40.9 KB** | **17.8 KB** | Cross-language parity audit, dataset medians, zero-GC starfield particle simulation |
+- **Single runtime engine, zero GC, zero lifetimes** — powers timeline evaluation, Editorial / Log₁₀ / Linear distortion math, Keplerian orbital telemetry, dataset audit medians, and the ambient starfield particle simulation.
+- **Bit-for-bit lossless WebP textures** (`max_pixel_diff = 0`, zero quality loss): `pangaea.webp` (**−65.9%**, 932 KB → 317 KB), `earth_clouds_1024.webp` (**−6.1%**), and `earth_clouds_256.webp` (**−38.2%**).
+- **Preload / `modulepreload` hints** overlap font, module, WASM, and texture fetches for noticeably faster first render.
+- [`rust-engine/`](rust-engine/) stays in the repository for offline `cargo test` and CI cross-language parity verification (`Blood ↔ Rust`, `max |Δ| = 4.44 × 10⁻¹⁶`) without adding bytes to visitor downloads.
 
-- **Blood is 28.8% smaller gzipped** (`12.7 KB` vs `17.8 KB`) with zero GC and zero lifetime annotations.
-- Every page load cross-checks **298 evaluations** between Blood and Rust (`max |Δ| = 4.44 × 10⁻¹⁶`).
-- New interactive controls:
-  - **Editorial / Log₁₀ Time / Linear Time** axis switcher on `/timeline.html` — ticks glide live between scales to make distortion physically visible.
-  - **Auto-play Tour** (`▶ Tour` or `Space`) to glide smoothly through all nine chapters.
-  - **Observatory / Paper** theme toggle across all three pages.
-  - **Dual WASM Engine Inspector** pill (with live module sizes, parity badge, and a 20,000-eval browser benchmark).
-  - **Live Keplerian telemetry** on hover across the solar-system lineup.
+New interactive controls:
+- **Editorial / Log₁₀ Time / Linear Time** axis switcher on `/timeline.html` — ticks glide live between scales to make distortion physically visible.
+- **Auto-play Tour** (`▶ Tour` or `Space`) to glide smoothly through all nine chapters.
+- **Observatory / Paper** theme toggle across all three pages.
+- **Blood WASM Engine Inspector** pill (with streamed load time, module size, and a 50,000-eval browser benchmark).
+- **Live Keplerian telemetry** on hover across the solar-system lineup.
 
-Rebuild the `.wasm` modules and data tables from `data/events.csv`:
+Rebuild from `data/events.csv`:
 
 ```bash
 python tools/gen_wasm_data.py
-cd rust-engine && cargo test && cargo build --target wasm32-unknown-unknown --release
-cd ../blood-engine && blood test --engine vm && blood lint && blood build --target wasm32-unknown-unknown --emit cdylib --release -o ../assets/solar_blood.wasm
+cd blood-engine && blood test --engine vm && blood lint && blood build --target wasm32-unknown-unknown --emit cdylib --opt z --lto full -o ../assets/solar_blood.wasm
+cd ../rust-engine && cargo test
 ```
 
 ## The question

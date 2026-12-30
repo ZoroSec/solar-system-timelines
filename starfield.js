@@ -1,6 +1,6 @@
 /* Ambient cosmic starfield & ecliptic dust renderer.
  * Positions, twinkle, parallax, and depth are stepped zero-GC inside
- * Rust WebAssembly (solar_rust.wasm) and painted onto a lightweight 2D canvas.
+ * pure Blood WebAssembly (solar_blood.wasm) and painted onto a 2D canvas.
  */
 
 import { initParticles, stepParticles, getTheme } from "./wasm-bridge.js";

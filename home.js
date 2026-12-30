@@ -335,7 +335,7 @@ function materialFor(key) {
     texture.colorSpace = THREE.SRGBColorSpace;
   });
   const specTexture = loader.load("./assets/earth_specular_256.jpg");
-  const cloudTexture = loader.load("./assets/earth_clouds_256.png");
+  const cloudTexture = loader.load("./assets/earth_clouds_256.webp");
 
   dayTexture.anisotropy = 8;
   specTexture.anisotropy = 8;
@@ -560,7 +560,7 @@ function setReadout(key) {
     ctaEl.href = "./timeline.html";
     if (homeTelemetryEl) {
       homeTelemetryEl.innerHTML =
-        `<span>Engine: <strong>Blood + Rust WASM</strong></span>` +
+        `<span>Engine: <strong>Blood WASM</strong></span>` +
         `<span>Hover a world for Keplerian telemetry</span>`;
     }
   }

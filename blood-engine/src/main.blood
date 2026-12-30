@@ -139,6 +139,43 @@ priv fn max_gap_share_inner(world_idx: u32) -> f64 {
     if max_y > 0.0 { best / max_y } else { 0.0 }
 }
 
+priv fn median_gap_by_kind(kind: u8) -> f64 {
+    let vals: Vec<f64> = []
+    for w in 0u64..WORLD_COUNT {
+        let off = w * CHAPTERS_PER_WORLD
+        for i in 0u64..(CHAPTERS_PER_WORLD - 1) {
+            if TIME_KIND[off + i] == kind && TIME_KIND[off + i + 1] == kind {
+                vals.push(YEARS_AGO[off + i] - YEARS_AGO[off + i + 1])
+            }
+        }
+    }
+    let n = vals.len()
+    if n == 0 {
+        0.0
+    } else {
+        for i in 1u64..n {
+            let key = vals[i]
+            loop (j: u64 = i) {
+                if j == 0 || vals[j - 1] <= key {
+                    vals[j] = key
+                    break
+                }
+                vals[j] = vals[j - 1]
+                continue(j - 1)
+            }
+        }
+        if n % 2 == 1 {
+            vals[n / 2]
+        } else {
+            0.5 * (vals[n / 2 - 1] + vals[n / 2])
+        }
+    }
+}
+
+priv fn rem_one(x: f64) -> f64 {
+    x - std.f64.floor(x)
+}
+
 priv fn solve_kepler_inner(mean_anom: f64, ecc: f64) -> f64 {
     let m = rem_tau(mean_anom)
     let e = if ecc < 0.0 {
@@ -351,6 +388,16 @@ pub fn blood_audit_max_gap_share(world_idx: u32) -> f64 {
     max_gap_share_inner(world_idx)
 }
 
+@export("blood_audit_median_deep_gap")
+pub fn blood_audit_median_deep_gap() -> f64 {
+    median_gap_by_kind(0)
+}
+
+@export("blood_audit_median_dated_gap")
+pub fn blood_audit_median_dated_gap() -> f64 {
+    median_gap_by_kind(1)
+}
+
 @export("blood_step_orbits")
 pub fn blood_step_orbits(elapsed_sec: f64, mut out_buf: [f64]) -> u32 {
     if out_buf.len() < 40 {
@@ -369,6 +416,103 @@ pub fn blood_step_orbits(elapsed_sec: f64, mut out_buf: [f64]) -> u32 {
         }
         10
     }
+}
+
+// Particle state layout (8 f64 per particle): x, y, z, vx, vy, size, alpha, phase
+// Particle output layout (6 f32 per particle): px, py, z, size, alpha, temp
+@overflow(wrap)
+@export("blood_particles_init")
+pub fn blood_particles_init(
+    count: u32,
+    seed: u32,
+    mut state: [f64],
+    mut out_buf: [f32],
+) -> u32 {
+    let req = count.to_u64()
+    let cap_s = state.len() / 9
+    let cap_o = out_buf.len() / 6
+    let n = if req < cap_s { req } else { cap_s }
+    let n2 = if n < cap_o { n } else { cap_o }
+    for i in 0u64..n2 {
+        let base_seed = seed * 747796405 + i.to_u32() * 2891336453
+        let r1 = hash01_inner(base_seed)
+        let r2 = hash01_inner(base_seed + 1)
+        let r3 = hash01_inner(base_seed + 2)
+        let r4 = hash01_inner(base_seed + 3)
+        let r5 = hash01_inner(base_seed + 4)
+        let z = 0.15 + 0.85 * r3 * r3
+        let y = if i % 5 == 0 { 0.50 + (r2 - 0.5) * 0.24 } else { r2 }
+        let vx = (0.002 + 0.008 * z) * (0.6 + 0.8 * r4)
+        let vy = (r5 - 0.5) * 0.0012 * z
+        let size = 0.55 + 1.95 * z * (0.4 + 0.6 * r4)
+        let alpha = 0.18 + 0.62 * z
+        let phase = r1 * TAU
+        let s = i * 9
+        state[s] = r1
+        state[s + 1] = y
+        state[s + 2] = z
+        state[s + 3] = vx
+        state[s + 4] = vy
+        state[s + 5] = size
+        state[s + 6] = alpha
+        state[s + 7] = phase
+        state[s + 8] = r5
+        let o = i * 6
+        out_buf[o] = r1.to_f32()
+        out_buf[o + 1] = y.to_f32()
+        out_buf[o + 2] = z.to_f32()
+        out_buf[o + 3] = size.to_f32()
+        out_buf[o + 4] = alpha.to_f32()
+        out_buf[o + 5] = r5.to_f32()
+    }
+    n2.to_u32()
+}
+
+@export("blood_particles_step")
+pub fn blood_particles_step(
+    count: u32,
+    dt: f64,
+    elapsed: f64,
+    parallax_x: f64,
+    parallax_y: f64,
+    mut state: [f64],
+    mut out_buf: [f32],
+) -> u32 {
+    let clamped_dt = if dt < 0.0 {
+        0.0
+    } else if dt > 0.1 {
+        0.1
+    } else {
+        dt
+    }
+    let req = count.to_u64()
+    let cap_s = state.len() / 9
+    let cap_o = out_buf.len() / 6
+    let n = if req < cap_s { req } else { cap_s }
+    let n2 = if n < cap_o { n } else { cap_o }
+    for i in 0u64..n2 {
+        let s = i * 9
+        let x = rem_one(state[s] + state[s + 3] * clamped_dt)
+        let y = rem_one(state[s + 1] + state[s + 4] * clamped_dt)
+        let z = state[s + 2]
+        let size = state[s + 5]
+        let alpha = state[s + 6]
+        let phase = state[s + 7]
+        let temp = state[s + 8]
+        state[s] = x
+        state[s + 1] = y
+        let px = rem_one(x + parallax_x * z * 0.035)
+        let py = rem_one(y + parallax_y * z * 0.025)
+        let twinkle = 0.72 + 0.28 * std.f64.sin(elapsed * (0.9 + z * 1.4) + phase)
+        let o = i * 6
+        out_buf[o] = px.to_f32()
+        out_buf[o + 1] = py.to_f32()
+        out_buf[o + 2] = z.to_f32()
+        out_buf[o + 3] = size.to_f32()
+        out_buf[o + 4] = (alpha * twinkle).to_f32()
+        out_buf[o + 5] = temp.to_f32()
+    }
+    n2.to_u32()
 }
 
 pub fn main() {}

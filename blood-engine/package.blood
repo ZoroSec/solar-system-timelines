@@ -24,7 +24,11 @@ Package {
             "blood_audit_earth_expansion",
             "blood_audit_earth_last_vs_first",
             "blood_audit_max_gap_share",
+            "blood_audit_median_deep_gap",
+            "blood_audit_median_dated_gap",
             "blood_step_orbits",
+            "blood_particles_init",
+            "blood_particles_step",
         ]
     }
 }
